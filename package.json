@@ -1,0 +1,1 @@
+{"name":"chess","private":true,"scripts":{"check":"node --check src/app.js && node --check src/engine.js && node --check src/pieces.js && node --check src/pwa.js && node --check sw.js","test":"node --test tests/*.test.mjs"},"type":"module"}
