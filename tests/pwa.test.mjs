@@ -45,3 +45,29 @@ test("pieces are original in-code SVG, no chess font glyphs", () => {
   assert.doesNotMatch(pieces + readFileSync(new URL("../index.html", import.meta.url), "utf8"),
     /[♔-♟]/);
 });
+
+test("drag is primary: ghost follows pointer, capture, snap-back, tap-tap kept", () => {
+  const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+  // Full pointer sequence wired on the board with capture.
+  assert.match(app, /addEventListener\("pointerdown"/);
+  assert.match(app, /addEventListener\("pointermove"/);
+  assert.match(app, /addEventListener\("pointerup"/);
+  assert.match(app, /addEventListener\("pointercancel"/);
+  assert.match(app, /setPointerCapture/);
+  // Ghost piece follows the pointer; origin dims; drop ring legal/illegal.
+  assert.match(app, /drag-ghost/);
+  assert.match(app, /moveGhost/);
+  assert.match(css, /\.drag-ghost \{[^}]*position: fixed/);
+  assert.match(css, /\.drag-ghost \{[^}]*pointer-events: none/);
+  assert.match(css, /\.square\.drag-origin \.piece/);
+  assert.match(css, /\.square\.drag-over-legal/);
+  assert.match(css, /\.square\.drag-over-illegal/);
+  assert.match(css, /\.board \{ touch-action: none; \}/);
+  // Release resolves destination from coordinates (not event target, which
+  // render() may have replaced) and illegal drops snap back.
+  assert.match(app, /finishDrag/);
+  assert.match(app, /snap back/);
+  // Tap-tap secondary path remains.
+  assert.match(app, /Tap-tap destination/);
+});

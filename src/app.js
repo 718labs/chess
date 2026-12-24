@@ -1,8 +1,8 @@
 import {
   createGame, legalMoves, applyMove, toSAN, toFEN, parseFEN, status,
   positionKey, material, findKing, squareName, rowOf, fileOf, other, squareFromPoint,
-} from "./engine.js?v=20261223-chess02";
-import { pieceSVG, PIECE_NAMES } from "./pieces.js?v=20261223-chess02";
+} from "./engine.js?v=20261223-chess03";
+import { pieceSVG, PIECE_NAMES } from "./pieces.js?v=20261223-chess03";
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "chess-save-v1";
@@ -150,10 +150,15 @@ function restore() {
   } catch { /* start fresh */ }
 }
 
-// ---------- input (unified Pointer Events: mouse / trackpad / touch / pen) ----------
-// Both gestures work: tap piece then tap destination, and drag piece to
-// destination (pointerdown selects, pointerup on a legal target moves).
-let dragFrom = null;
+// ---------- input: drag is primary, tap-tap secondary ----------
+// Unified Pointer Events (mouse/trackpad/touch/pen). Press your piece and
+// drag: a ghost piece follows the pointer, legal destinations highlight on
+// pickup, the square under the pointer rings green (legal) or red (illegal),
+// release on a legal square moves, release elsewhere snaps back. A plain
+// tap still selects for tap-tap play. Pointer capture on the board keeps
+// move/up flowing even though render() replaces square buttons.
+let drag = null; // { from, pointerId, startX, startY, active, wasSelected, ghost, overSq }
+const DRAG_THRESHOLD = 6;
 
 function onSquare(sqIndex) {
   if (gameOver || pendingPromo) return;
@@ -176,48 +181,126 @@ function onSquare(sqIndex) {
   }
 }
 
-// Drag release: board re-renders on select, so listen on window and resolve
-// the destination from coordinates. Release on the origin square is a tap
-// (selection stays for tap-tap); release elsewhere attempts the move.
-window.addEventListener("pointerup", (e) => {
-  if (dragFrom === null) return;
-  const from = dragFrom;
-  dragFrom = null;
-  if (gameOver || pendingPromo) return;
-  const rect = $("board").getBoundingClientRect();
-  const to = squareFromPoint(e.clientX, e.clientY, rect, flipped);
-  if (to === -1 || to === from) return;
-  const targets = legalCache.filter((m) => m.from === from && m.to === to);
-  if (!targets.length) return;
-  selected = from;
-  if (targets[0].promotion) { pendingPromo = targets; render(); return; }
-  makeMove(targets[0]);
-});
-window.addEventListener("pointercancel", () => { dragFrom = null; });
-
-// Delegated board input: pointerdown primary, click fallback (deduped so a
-// normal mouse click does not select then immediately deselect).
-let lastPointerSquare = -1, lastPointerTime = 0;
 function boardSquareFromEvent(e) {
-  const el = e.target.closest ? e.target.closest(".square") : null;
-  if (el && $("board").contains(el)) return Number(el.dataset.sq);
   const rect = $("board").getBoundingClientRect();
-  return squareFromPoint(e.clientX, e.clientY, rect, flipped);
+  const byPoint = squareFromPoint(e.clientX, e.clientY, rect, flipped);
+  if (byPoint !== -1) return byPoint;
+  const el = e.target && e.target.closest ? e.target.closest(".square") : null;
+  return el && $("board").contains(el) ? Number(el.dataset.sq) : -1;
 }
-$("board").addEventListener("pointerdown", (e) => {
+
+function clearDragVisuals() {
+  if (drag && drag.ghost) drag.ghost.remove();
+  document.querySelectorAll(".square.drag-origin, .square.drag-over-legal, .square.drag-over-illegal")
+    .forEach((el) => el.classList.remove("drag-origin", "drag-over-legal", "drag-over-illegal"));
+  document.body.classList.remove("dragging-piece");
+}
+
+function endDrag() {
+  clearDragVisuals();
+  drag = null;
+}
+
+function moveGhost(e) {
+  if (!drag || !drag.ghost) return;
+  drag.ghost.style.transform =
+    `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%) scale(1.08)`;
+  const over = boardSquareFromEvent(e);
+  if (over !== drag.overSq) {
+    document.querySelectorAll(".square.drag-over-legal, .square.drag-over-illegal")
+      .forEach((el) => el.classList.remove("drag-over-legal", "drag-over-illegal"));
+    drag.overSq = over;
+    if (over !== -1 && over !== drag.from) {
+      const legal = legalCache.some((m) => m.from === drag.from && m.to === over);
+      const el = $("board").querySelector(`[data-sq="${over}"]`);
+      if (el) el.classList.add(legal ? "drag-over-legal" : "drag-over-illegal");
+    }
+  }
+}
+
+let lastPointerSquare = -1, lastPointerTime = 0;
+const boardEl = $("board");
+
+boardEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== undefined && e.button !== 0) return; // primary button / touch / pen only
   const s = boardSquareFromEvent(e);
-  if (s === -1) return;
+  if (s === -1 || gameOver || pendingPromo) return;
   e.preventDefault();
   lastPointerSquare = s;
   lastPointerTime = performance.now();
+  // Tap-tap destination: a piece is selected and this square is its target.
+  if (selected !== null && s !== selected &&
+      legalCache.some((m) => m.from === selected && m.to === s)) {
+    onSquare(s);
+    return;
+  }
   const piece = state.board[s];
-  dragFrom = !gameOver && !pendingPromo && piece && piece.c === state.turn ? s : null;
-  onSquare(s);
+  if (!piece || piece.c !== state.turn) { onSquare(s); return; }
+  // Pickup: select now so legal destinations highlight immediately.
+  const wasSelected = selected === s;
+  selected = s;
+  sounds.select();
+  render();
+  const rect = boardEl.getBoundingClientRect();
+  const size = rect.width / 8;
+  const ghost = document.createElement("div");
+  ghost.className = "drag-ghost";
+  ghost.style.width = size + "px";
+  ghost.style.height = size + "px";
+  ghost.innerHTML = pieceSVG(piece.t, piece.c);
+  ghost.hidden = true;
+  document.body.appendChild(ghost);
+  drag = { from: s, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+           active: false, wasSelected, ghost, overSq: s };
+  try { boardEl.setPointerCapture(e.pointerId); } catch {}
 });
-$("board").addEventListener("click", (e) => {
+
+boardEl.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < DRAG_THRESHOLD) return;
+    drag.active = true;
+    drag.ghost.hidden = false;
+    document.body.classList.add("dragging-piece");
+    const origin = boardEl.querySelector(`[data-sq="${drag.from}"]`);
+    if (origin) origin.classList.add("drag-origin");
+  }
+  e.preventDefault();
+  moveGhost(e);
+});
+
+function finishDrag(e, cancelled) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const { from, active, wasSelected } = drag;
+  const to = cancelled ? -1 : boardSquareFromEvent(e);
+  endDrag();
+  lastPointerSquare = to === -1 ? from : to;
+  lastPointerTime = performance.now();
+  if (!active) {
+    // Plain tap: tapping the already-selected piece deselects; otherwise
+    // selection (set on pickup) stands for tap-tap.
+    if (wasSelected && to === from) { selected = null; render(); }
+    return;
+  }
+  if (to === -1 || to === from) return; // snap back, keep selection/highlights
+  const targets = legalCache.filter((m) => m.from === from && m.to === to);
+  if (!targets.length) { sounds.select(); return; } // illegal: snap back
+  selected = from;
+  if (targets[0].promotion) { pendingPromo = targets; render(); return; }
+  makeMove(targets[0]);
+}
+boardEl.addEventListener("pointerup", (e) => finishDrag(e, false));
+boardEl.addEventListener("pointercancel", (e) => finishDrag(e, true));
+// Safety net if capture is lost (e.g. browser gesture takeover).
+window.addEventListener("pointerup", (e) => finishDrag(e, false));
+window.addEventListener("pointercancel", (e) => finishDrag(e, true));
+
+// Click fallback for environments without pointer events; deduped against
+// the pointer sequence so a mouse click never select-then-deselects.
+boardEl.addEventListener("click", (e) => {
   const s = boardSquareFromEvent(e);
   if (s === -1) return;
-  if (s === lastPointerSquare && performance.now() - lastPointerTime < 700) return;
+  if (performance.now() - lastPointerTime < 700) return;
   onSquare(s);
 });
 

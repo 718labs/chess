@@ -12,8 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="src/styles/tokens.css?v=20261223-chess02" />
-  <link rel="stylesheet" href="src/styles/app.css?v=20261223-chess02" />
+  <link rel="stylesheet" href="src/styles/tokens.css?v=20261223-chess03" />
+  <link rel="stylesheet" href="src/styles/app.css?v=20261223-chess03" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -77,13 +77,13 @@
     <section class="history-card" aria-label="Move history">
       <h2>Moves</h2>
       <ol id="history" class="history"></ol>
-      <p id="history-empty" class="history-empty">No moves yet. White starts — tap a piece to see where it can go.</p>
+      <p id="history-empty" class="history-empty">No moves yet. White starts — drag a piece to move it.</p>
     </section>
   </div>
 
   <dialog id="rules-dialog" class="sheet">
     <h2>How to play</h2>
-    <p>Two players share one device. White moves first. Tap one of your pieces to see its legal moves — dots are moves, rings are captures — then tap a destination. Tap the piece again to deselect.</p>
+    <p>Two players share one device. White moves first. Drag one of your pieces to where it should go — legal destinations light up when you pick it up, green means the drop works. Tapping a piece then tapping a destination works too; dots are moves, rings are captures.</p>
     <h3>The pieces</h3>
     <ul>
       <li><strong>Pawn</strong> moves forward one square (two from its starting square) and captures diagonally. Reach the far side to promote.</li>
@@ -131,7 +131,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="src/app.js?v=20261223-chess02"></script>
-  <script src="src/pwa.js?v=20261223-chess02"></script>
+  <script type="module" src="src/app.js?v=20261223-chess03"></script>
+  <script src="src/pwa.js?v=20261223-chess03"></script>
 </body>
 </html>

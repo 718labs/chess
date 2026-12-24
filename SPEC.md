@@ -21,6 +21,9 @@ Live target: https://718labs.github.io/chess/ (repo `718labs/chess`, Pages main/
 
 ## UX standard (718labs games)
 - Mobile-first responsive, no horizontal scroll, board fits viewport.
+- Drag is primary (Akito, Dec 23, 2026): mouse/finger drag with ghost piece
+  following the pointer, legal highlights on pickup, legal/illegal drop ring,
+  snap-back on illegal drop, pointer capture; tap-tap secondary.
 - Unified Pointer Events: mouse/trackpad/touch/pen one path; hover gated
   `@media (hover:hover) and (pointer:fine)`; keyboard arrows + Enter/Space.
 - Legal-move dots / capture rings, last-move and check highlighting,
@@ -37,8 +40,8 @@ Live target: https://718labs.github.io/chess/ (repo `718labs/chess`, Pages main/
   web-upload route to repo root).
 
 ## Asset versioning
-- Current version: `?v=20261223-chess02` in index.html; service-worker cache
-  name `chess-20261223-chess02` tied to it.
+- Current version: `?v=20261223-chess03` in index.html; service-worker cache
+  name `chess-20261223-chess03` tied to it.
 - Bump both together on any CSS/JS change.
 
 ## Tests

@@ -1,16 +1,16 @@
 // chess service worker. Cache version is tied to the asset version in
-// index.html (?v=20261223-chess02); bump both together on CSS/JS changes.
-const CACHE = "chess-20261223-chess02";
+// index.html (?v=20261223-chess03); bump both together on CSS/JS changes.
+const CACHE = "chess-20261223-chess03";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./src/styles/tokens.css?v=20261223-chess02",
-  "./src/styles/app.css?v=20261223-chess02",
-  "./src/app.js?v=20261223-chess02",
-  "./src/pwa.js?v=20261223-chess02",
-  "./src/engine.js?v=20261223-chess02",
-  "./src/pieces.js?v=20261223-chess02",
+  "./src/styles/tokens.css?v=20261223-chess03",
+  "./src/styles/app.css?v=20261223-chess03",
+  "./src/app.js?v=20261223-chess03",
+  "./src/pwa.js?v=20261223-chess03",
+  "./src/engine.js?v=20261223-chess03",
+  "./src/pieces.js?v=20261223-chess03",
   "./favicon.ico",
   "./favicon-32.png",
   "./apple-touch-icon.png",
