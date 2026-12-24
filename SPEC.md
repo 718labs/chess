@@ -37,8 +37,8 @@ Live target: https://718labs.github.io/chess/ (repo `718labs/chess`, Pages main/
   web-upload route to repo root).
 
 ## Asset versioning
-- Current version: `?v=20261223-chess01` in index.html; service-worker cache
-  name `chess-20261223-chess01` tied to it.
+- Current version: `?v=20261223-chess02` in index.html; service-worker cache
+  name `chess-20261223-chess02` tied to it.
 - Bump both together on any CSS/JS change.
 
 ## Tests

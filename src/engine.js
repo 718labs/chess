@@ -19,6 +19,15 @@ export const rowOf = (s) => (s / 8) | 0;
 export const fileOf = (s) => s % 8;
 export const squareName = (s) => "abcdefgh"[fileOf(s)] + (8 - rowOf(s));
 export const other = (c) => (c === "w" ? "b" : "w");
+
+// Map a pointer position inside the board rect to a square index (drag input).
+// Returns -1 outside the board. `flipped` mirrors both axes.
+export function squareFromPoint(x, y, rect, flipped = false) {
+  const file = Math.floor(((x - rect.left) / rect.width) * 8);
+  const row = Math.floor(((y - rect.top) / rect.height) * 8);
+  if (file < 0 || file > 7 || row < 0 || row > 7) return -1;
+  return sq(flipped ? 7 - row : row, flipped ? 7 - file : file);
+}
 const onBoard = (r, f) => r >= 0 && r < 8 && f >= 0 && f < 8;
 
 export function parseFEN(fen) {

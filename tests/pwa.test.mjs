@@ -29,6 +29,11 @@ test("index wires manifest, icons, versioned assets; sw cache matches", () => {
 test("input is unified Pointer Events; hover gated to fine pointers", () => {
   const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
   assert.match(app, /pointerdown/);
+  // Drag-and-drop regression: release resolves destination and moves.
+  assert.match(app, /pointerup/);
+  assert.match(app, /squareFromPoint/);
+  assert.match(readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8"),
+    /\.square \{[^}]*touch-action: none/);
   const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(css, /overflow-x: hidden/);

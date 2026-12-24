@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createGame, parseFEN, toFEN, legalMoves, applyMove, status, toSAN,
-  perft, material, findBestMove, squareName,
+  perft, material, findBestMove, squareName, squareFromPoint,
 } from "../src/engine.js";
 
 const find = (state, from, to, promotion = null) =>
@@ -176,4 +176,13 @@ test("random playouts terminate with valid status", () => {
     }
     assert.ok(s.board.filter((p) => p && p.t === "k").length === 2, "both kings survive");
   }
+});
+
+test("squareFromPoint maps drag release coordinates, flipped and outside", () => {
+  const rect = { left: 0, top: 0, width: 800, height: 800 };
+  assert.equal(squareName(squareFromPoint(450, 650, rect)), "e2");
+  assert.equal(squareName(squareFromPoint(450, 450, rect)), "e4");
+  assert.equal(squareName(squareFromPoint(450, 650, rect, true)), "d7");
+  assert.equal(squareFromPoint(-1, 100, rect), -1);
+  assert.equal(squareFromPoint(100, 800, rect), -1);
 });

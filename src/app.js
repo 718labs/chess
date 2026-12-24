@@ -1,8 +1,8 @@
 import {
   createGame, legalMoves, applyMove, toSAN, toFEN, parseFEN, status,
-  positionKey, material, findKing, squareName, rowOf, fileOf, other,
-} from "./engine.js";
-import { pieceSVG, PIECE_NAMES } from "./pieces.js";
+  positionKey, material, findKing, squareName, rowOf, fileOf, other, squareFromPoint,
+} from "./engine.js?v=20261223-chess02";
+import { pieceSVG, PIECE_NAMES } from "./pieces.js?v=20261223-chess02";
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "chess-save-v1";
@@ -151,6 +151,10 @@ function restore() {
 }
 
 // ---------- input (unified Pointer Events: mouse / trackpad / touch / pen) ----------
+// Both gestures work: tap piece then tap destination, and drag piece to
+// destination (pointerdown selects, pointerup on a legal target moves).
+let dragFrom = null;
+
 function onSquare(sqIndex) {
   if (gameOver || pendingPromo) return;
   const piece = state.board[sqIndex];
@@ -171,6 +175,51 @@ function onSquare(sqIndex) {
     render();
   }
 }
+
+// Drag release: board re-renders on select, so listen on window and resolve
+// the destination from coordinates. Release on the origin square is a tap
+// (selection stays for tap-tap); release elsewhere attempts the move.
+window.addEventListener("pointerup", (e) => {
+  if (dragFrom === null) return;
+  const from = dragFrom;
+  dragFrom = null;
+  if (gameOver || pendingPromo) return;
+  const rect = $("board").getBoundingClientRect();
+  const to = squareFromPoint(e.clientX, e.clientY, rect, flipped);
+  if (to === -1 || to === from) return;
+  const targets = legalCache.filter((m) => m.from === from && m.to === to);
+  if (!targets.length) return;
+  selected = from;
+  if (targets[0].promotion) { pendingPromo = targets; render(); return; }
+  makeMove(targets[0]);
+});
+window.addEventListener("pointercancel", () => { dragFrom = null; });
+
+// Delegated board input: pointerdown primary, click fallback (deduped so a
+// normal mouse click does not select then immediately deselect).
+let lastPointerSquare = -1, lastPointerTime = 0;
+function boardSquareFromEvent(e) {
+  const el = e.target.closest ? e.target.closest(".square") : null;
+  if (el && $("board").contains(el)) return Number(el.dataset.sq);
+  const rect = $("board").getBoundingClientRect();
+  return squareFromPoint(e.clientX, e.clientY, rect, flipped);
+}
+$("board").addEventListener("pointerdown", (e) => {
+  const s = boardSquareFromEvent(e);
+  if (s === -1) return;
+  e.preventDefault();
+  lastPointerSquare = s;
+  lastPointerTime = performance.now();
+  const piece = state.board[s];
+  dragFrom = !gameOver && !pendingPromo && piece && piece.c === state.turn ? s : null;
+  onSquare(s);
+});
+$("board").addEventListener("click", (e) => {
+  const s = boardSquareFromEvent(e);
+  if (s === -1) return;
+  if (s === lastPointerSquare && performance.now() - lastPointerTime < 700) return;
+  onSquare(s);
+});
 
 // ---------- rendering ----------
 function displaySquares() {
@@ -212,7 +261,8 @@ function render() {
       btn.innerHTML += targetSet.get(s).capture ? `<span class="ring"></span>` : `<span class="dot"></span>`;
     }
     if (piece) btn.innerHTML += pieceSVG(piece.t, piece.c);
-    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); onSquare(s); });
+    // Board-level delegated input is registered once below (bulletproof
+    // against re-render replacing square buttons).
     btn.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(s); }
       const step = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[e.key];
