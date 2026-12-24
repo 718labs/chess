@@ -1,8 +1,8 @@
 import {
   createGame, legalMoves, applyMove, toSAN, toFEN, parseFEN, status,
   positionKey, material, findKing, squareName, rowOf, fileOf, other, squareFromPoint,
-} from "./engine.js?v=20261223-chess03";
-import { pieceSVG, PIECE_NAMES } from "./pieces.js?v=20261223-chess03";
+} from "./engine.js?v=20261223-chess04";
+import { pieceSVG, PIECE_NAMES } from "./pieces.js?v=20261223-chess04";
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "chess-save-v1";
@@ -236,6 +236,8 @@ boardEl.addEventListener("pointerdown", (e) => {
   }
   const piece = state.board[s];
   if (!piece || piece.c !== state.turn) { onSquare(s); return; }
+  // Capture first, before any DOM mutation, on the persistent board.
+  try { boardEl.setPointerCapture(e.pointerId); } catch {}
   // Pickup: select now so legal destinations highlight immediately.
   const wasSelected = selected === s;
   selected = s;
@@ -249,13 +251,19 @@ boardEl.addEventListener("pointerdown", (e) => {
   ghost.style.height = size + "px";
   ghost.innerHTML = pieceSVG(piece.t, piece.c);
   ghost.hidden = true;
+  ghost.style.transform =
+    `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%) scale(1.08)`;
   document.body.appendChild(ghost);
   drag = { from: s, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
            active: false, wasSelected, ghost, overSq: s };
-  try { boardEl.setPointerCapture(e.pointerId); } catch {}
 });
 
-boardEl.addEventListener("pointermove", (e) => {
+// Move/up/cancel live on window, never on board squares: render() used to
+// replace the pressed square button on pickup, disconnecting the active
+// pointer's target, so move/up never bubbled to the board (drag dead,
+// click-click fine). Squares are now persistent AND these listeners are
+// window-level, so no DOM mutation can strand an active pointer.
+window.addEventListener("pointermove", (e) => {
   if (!drag || e.pointerId !== drag.pointerId) return;
   if (!drag.active) {
     if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < DRAG_THRESHOLD) return;
@@ -289,9 +297,6 @@ function finishDrag(e, cancelled) {
   if (targets[0].promotion) { pendingPromo = targets; render(); return; }
   makeMove(targets[0]);
 }
-boardEl.addEventListener("pointerup", (e) => finishDrag(e, false));
-boardEl.addEventListener("pointercancel", (e) => finishDrag(e, true));
-// Safety net if capture is lost (e.g. browser gesture takeover).
 window.addEventListener("pointerup", (e) => finishDrag(e, false));
 window.addEventListener("pointercancel", (e) => finishDrag(e, true));
 
@@ -321,14 +326,34 @@ function render() {
   const targetSet = new Map(targets.map((m) => [m.to, m]));
 
   const board = $("board");
-  board.innerHTML = "";
+  // Squares are built ONCE and updated in place, never replaced: replacing
+  // the pressed square during pointerdown disconnects the active pointer
+  // target and kills drag (move/up stop bubbling). Re-appending an existing
+  // node just reorders it for board flips.
+  if (!board.children.length) {
+    for (let i = 0; i < 64; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.sq = i;
+      btn.setAttribute("role", "gridcell");
+      btn.addEventListener("keydown", (e) => {
+        const s = Number(btn.dataset.sq);
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(s); }
+        const step = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (step !== undefined) {
+          e.preventDefault();
+          const next = board.querySelector(`[data-sq="${s + (flipped ? -step : step)}"]`);
+          if (next) next.focus();
+        }
+      });
+      board.appendChild(btn);
+    }
+  }
   for (const s of displaySquares()) {
     const r = rowOf(s), f = fileOf(s);
-    const btn = document.createElement("button");
-    btn.type = "button";
+    const btn = board.querySelector(`[data-sq="${s}"]`);
     btn.className = "square " + ((r + f) % 2 === 0 ? "light" : "dark");
-    btn.dataset.sq = s;
-    btn.setAttribute("role", "gridcell");
+    btn.innerHTML = "";
     const piece = state.board[s];
     btn.setAttribute("aria-label",
       squareName(s) + (piece ? `, ${piece.c === "w" ? "white" : "black"} ${PIECE_NAMES[piece.t]}` : ", empty"));
@@ -344,18 +369,7 @@ function render() {
       btn.innerHTML += targetSet.get(s).capture ? `<span class="ring"></span>` : `<span class="dot"></span>`;
     }
     if (piece) btn.innerHTML += pieceSVG(piece.t, piece.c);
-    // Board-level delegated input is registered once below (bulletproof
-    // against re-render replacing square buttons).
-    btn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(s); }
-      const step = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[e.key];
-      if (step !== undefined) {
-        e.preventDefault();
-        const next = board.querySelector(`[data-sq="${s + (flipped ? -step : step)}"]`);
-        if (next) next.focus();
-      }
-    });
-    board.appendChild(btn);
+    board.appendChild(btn); // reorder only; node identity preserved
   }
 
   // Player cards
